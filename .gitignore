@@ -1,2 +1,28 @@
+# ── Secrets & operational config ────────────────────────────────────────
+.env
+channel_map.json        # maps Slack channel IDs to HubSpot deal IDs
+
+# ── Runtime data ─────────────────────────────────────────────────────────
+*.db                    # SQLite event log — contains real deal intelligence
+
+# ── Virtual environment ──────────────────────────────────────────────────
+.venv/
+venv/
+env/
+
+# ── Python caches ────────────────────────────────────────────────────────
 __pycache__/
 *.pyc
+*.pyo
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# ── Build artifacts ──────────────────────────────────────────────────────
+dist/
+build/
+*.egg-info/
+
+# ── OS ───────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
