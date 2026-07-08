@@ -1,7 +1,7 @@
 """The Handoff Packet — the executable schema handed to the onboarding agent.
 
 This is a DETERMINISTIC projection of the graph, produced by fixed Cypher (see
-compiler/slots.py). No LLM runs at compile time. A slot the graph cannot fill is an
+compiler/compile.py). No LLM runs at compile time. A slot the graph cannot fill is an
 explicit `None` plus a machine-readable entry in `gaps` — never a hallucinated value.
 
 The onboarding agent consumes this as tool-call arguments:
@@ -13,6 +13,7 @@ The onboarding agent consumes this as tool-call arguments:
 from __future__ import annotations
 
 from datetime import datetime
+from enum import Enum
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -54,7 +55,7 @@ class Requirement(BaseModel):
     evidence_event_id: str
 
 
-class GapCode:
+class GapCode(str, Enum):
     """Stable, machine-readable gap identifiers the onboarding agent branches on."""
 
     NO_CHAMPION = "no_champion_identified"

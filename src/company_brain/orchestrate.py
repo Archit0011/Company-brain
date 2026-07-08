@@ -84,10 +84,10 @@ class Orchestrator:
     def handle_crm_event(self, event: EventEnvelope) -> HandoffPacket | None:
         """Ingest one CRM event: project the spine, and compile on the Closed Won trigger."""
         self.log.append(event)
-        if event.is_compile_trigger:
-            return self.compile_and_deliver(str(event.payload["id"]))
         if event.source is SourceSystem.CRM:
             apply_spine(self.graph, event)
+        if event.is_compile_trigger:
+            return self.compile_and_deliver(str(event.payload["id"]))
         return None
 
     def compile_and_deliver(self, opportunity_id: str) -> HandoffPacket:

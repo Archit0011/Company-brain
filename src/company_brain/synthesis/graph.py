@@ -16,7 +16,7 @@ All writes are idempotent MERGEs — the graph is a derived view of the event lo
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from company_brain.domain.ontology import DealRole
 from company_brain.synthesis.resolution import ContactRecord, resolve_contact_ref
@@ -105,9 +105,9 @@ class Neo4jGraph:
 
         self._driver = GraphDatabase.driver(uri, auth=(user, password))
 
-    def _run(self, cypher: str, **params: object) -> list[dict[str, object]]:
+    def _run(self, cypher: str, **params: Any) -> list[dict[str, Any]]:
         with self._driver.session() as s:
-            return [r.data() for r in s.run(cypher, **params)]
+            return [r.data() for r in s.run(cypher, params)]
 
     # spine ------------------------------------------------------------------
     def init_schema(self) -> None:
@@ -148,7 +148,7 @@ class Neo4jGraph:
             "RETURN c.id AS id, c.name AS name, c.email AS email",
             aid=account_id,
         )
-        return [ContactRecord(str(r["id"]), str(r["name"]), r["email"]) for r in rows]  # type: ignore[arg-type]
+        return [ContactRecord(str(r["id"]), str(r["name"]), r["email"]) for r in rows]
 
     def resolve(self, account_id: str, contact_ref: str) -> str | None:
         return resolve_contact_ref(contact_ref, self.contacts_for_account(account_id))
@@ -225,17 +225,20 @@ class Neo4jGraph:
         rows = self._run(
             "MATCH (a:Account {id:$id}) RETURN a.name AS name, a.domain AS domain", id=account_id
         )
-        return rows[0] if rows else None  # type: ignore[return-value]
+        return rows[0] if rows else None
 
     def roles_for_opportunity(self, opportunity_id: str) -> list[RoleRow]:
+        # ORDER BY evidence_event_id: compile_handoff picks "first-seen wins" per role, which
+        # requires a stable order — an unordered MATCH has no guaranteed row order in Neo4j.
         rows = self._run(
             "MATCH (c:Contact)-[r:PLAYS]->(:Opportunity {id:$opp}) "
             "RETURN c.id AS cid, c.name AS name, c.email AS email, "
-            "r.role AS role, r.evidence_event_id AS ev",
+            "r.role AS role, r.evidence_event_id AS ev "
+            "ORDER BY r.evidence_event_id",
             opp=opportunity_id,
         )
         return [
-            RoleRow(str(r["cid"]), str(r["name"]), r["email"], str(r["role"]), str(r["ev"]))  # type: ignore[arg-type]
+            RoleRow(str(r["cid"]), str(r["name"]), r["email"], str(r["role"]), str(r["ev"]))
             for r in rows
         ]
 

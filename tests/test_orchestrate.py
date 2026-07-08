@@ -84,17 +84,21 @@ def test_mapped_channel_runs_synthesis() -> None:
 
 
 def test_closedwon_crm_event_compiles_and_delivers() -> None:
+    # No pre-seeded opportunity: the trigger event itself must project onto the spine
+    # before compiling, or `handle_crm_event` is compiling from a graph that never saw it.
     g = InMemoryGraph()
     g.upsert_account("a1", "Acme", "acme.com")
-    g.upsert_opportunity("o1", "Acme Deal", "closedwon", "a1")
     sink = CaptureSink()
     orch = Orchestrator(log=SqliteEventLog(":memory:"), graph=g, sink=sink)
 
     trigger = EventEnvelope(
         event_id="crm:deal:o1:1", source=SourceSystem.CRM,
         kind=EventKind.OPPORTUNITY_STAGE_CHANGED, occurred_at=AT, ingested_at=AT,
-        account_id="a1", payload={"id": "o1", "stage": "closedwon", "account_id": "a1"},
+        account_id="a1", payload={"id": "o1", "name": "Acme Deal", "stage": "closedwon", "account_id": "a1"},
     )
     packet = orch.handle_crm_event(trigger)
     assert packet is not None and packet.account_name == "Acme"
+    assert g.get_opportunity("o1") == {
+        "id": "o1", "name": "Acme Deal", "stage": "closedwon", "account_id": "a1",
+    }
     assert sink.delivered == [packet]  # delivered exactly once to the sink

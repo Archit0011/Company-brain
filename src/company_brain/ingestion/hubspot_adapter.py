@@ -13,13 +13,16 @@ Raw dict contract the normalizers require:
 
 from __future__ import annotations
 
+import logging
 from collections import Counter
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from datetime import datetime
 from typing import Any, Protocol
 
 from company_brain.domain.envelope import EventEnvelope, EventKind, SourceSystem
 from company_brain.ingestion.event_log import EventLog
+
+logger = logging.getLogger(__name__)
 
 
 def _ts(raw: dict[str, Any]) -> datetime:
@@ -103,18 +106,33 @@ class HubSpotClient(Protocol):
     def iter_deals(self) -> Iterator[dict[str, Any]]: ...
 
 
+def _ingest(
+    kind: str,
+    raws: Iterator[dict[str, Any]],
+    normalize: Callable[[dict[str, Any], datetime], EventEnvelope],
+    log: EventLog,
+    ingested_at: datetime,
+    counts: Counter[str],
+) -> None:
+    for raw in raws:
+        try:
+            envelope = normalize(raw, ingested_at)
+        except (KeyError, ValueError):
+            logger.exception("skipping malformed HubSpot %s record: %r", kind, raw.get("id"))
+            continue
+        if log.append(envelope):
+            counts[kind] += 1
+
+
 def backfill(client: HubSpotClient, log: EventLog, ingested_at: datetime) -> Counter[str]:
-    """Pull the CRM snapshot into the event log. Idempotent via event_id dedup."""
+    """Pull the CRM snapshot into the event log. Idempotent via event_id dedup.
+
+    One malformed record is logged and skipped rather than aborting the whole backfill.
+    """
     counts: Counter[str] = Counter()
-    for raw in client.iter_companies():
-        if log.append(normalize_company(raw, ingested_at)):
-            counts["company"] += 1
-    for raw in client.iter_contacts():
-        if log.append(normalize_contact(raw, ingested_at)):
-            counts["contact"] += 1
-    for raw in client.iter_deals():
-        if log.append(normalize_deal(raw, ingested_at)):
-            counts["deal"] += 1
+    _ingest("company", client.iter_companies(), normalize_company, log, ingested_at, counts)
+    _ingest("contact", client.iter_contacts(), normalize_contact, log, ingested_at, counts)
+    _ingest("deal", client.iter_deals(), normalize_deal, log, ingested_at, counts)
     return counts
 
 

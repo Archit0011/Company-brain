@@ -60,7 +60,7 @@ class SlackListener:
                 on_message(event)
 
     def start(self) -> None:  # pragma: no cover - blocking I/O
-        self._handler.start()
+        self._handler.start()  # type: ignore[no-untyped-call]
 
 
 class SlackPacketSink:
