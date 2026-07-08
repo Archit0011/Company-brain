@@ -289,8 +289,7 @@ class InMemoryGraph:
         self.accounts: dict[str, dict[str, str | None]] = {}
         self.contacts: dict[str, dict[str, str | None]] = {}
         self.opportunities: dict[str, dict[str, str]] = {}
-        self._roles: list[RoleRow] = []
-        self._role_opp: list[str] = []  # parallel to _roles
+        self._roles: dict[str, list[RoleRow]] = {}
         self._commitments: dict[str, list[CommitmentRow]] = {}
         self._objections: dict[str, list[ObjectionRow]] = {}
         self._requirements: dict[str, list[RequirementRow]] = {}
@@ -332,12 +331,13 @@ class InMemoryGraph:
         self, opportunity_id: str, contact_id: str, role: DealRole, evidence_event_id: str
     ) -> None:
         c = self.contacts[contact_id]
-        for i, (r, opp) in enumerate(zip(self._roles, self._role_opp, strict=True)):
-            if opp == opportunity_id and r.contact_id == contact_id and r.role == role.value:
-                self._roles[i] = RoleRow(contact_id, str(c["name"]), c["email"], role.value, evidence_event_id)
+        rows = self._roles.setdefault(opportunity_id, [])
+        row = RoleRow(contact_id, str(c["name"]), c["email"], role.value, evidence_event_id)
+        for i, r in enumerate(rows):
+            if r.contact_id == contact_id and r.role == role.value:
+                rows[i] = row
                 return
-        self._roles.append(RoleRow(contact_id, str(c["name"]), c["email"], role.value, evidence_event_id))
-        self._role_opp.append(opportunity_id)
+        rows.append(row)
 
     def add_commitment(
         self, opportunity_id: str, text: str, made_by_contact_id: str | None,
@@ -371,7 +371,7 @@ class InMemoryGraph:
         return self.accounts.get(account_id)
 
     def roles_for_opportunity(self, opportunity_id: str) -> list[RoleRow]:
-        return [r for r, opp in zip(self._roles, self._role_opp, strict=True) if opp == opportunity_id]
+        return list(self._roles.get(opportunity_id, []))
 
     def commitments_for_opportunity(self, opportunity_id: str) -> list[CommitmentRow]:
         return list(self._commitments.get(opportunity_id, []))

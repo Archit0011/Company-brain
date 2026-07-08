@@ -54,7 +54,7 @@ class Requirement(BaseModel):
     evidence_event_id: str
 
 
-class GapCode(str):
+class GapCode:
     """Stable, machine-readable gap identifiers the onboarding agent branches on."""
 
     NO_CHAMPION = "no_champion_identified"

@@ -31,12 +31,6 @@ from company_brain.synthesis.llm import LLMClient
 from company_brain.synthesis.spine import apply_spine
 
 
-class ChannelMap(Protocol):
-    def lookup(self, channel_id: str) -> tuple[str, str] | None:
-        """Map a Slack channel id to (account_id, opportunity_id), or None if not a deal channel."""
-        ...
-
-
 class DictChannelMap:
     """Static channel→deal mapping, loadable from JSON: {"C0123": ["a1", "o1"]}."""
 
@@ -71,7 +65,7 @@ class Orchestrator:
     graph: GraphStore
     sink: PacketSink
     llm: LLMClient | None = None
-    channels: ChannelMap | None = None
+    channels: DictChannelMap | None = None
 
     def handle_slack_message(self, event: EventEnvelope) -> ProcessResult | None:
         """Ingest one Slack message. Returns None if the channel isn't a mapped deal channel."""
